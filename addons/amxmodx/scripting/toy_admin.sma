@@ -62,6 +62,10 @@ new g_toy_select_mode[33]
 
 new g_pending_count[33]
 
+// Callback для недоступных пунктов меню. menu_makecallback() создаёт новый forward
+// при каждом вызове, поэтому создаём его один раз в plugin_init и переиспользуем.
+new g_menu_disabled_cb = -1
+
 new cvar_admin_flags
 new cvar_toy_count
 
@@ -73,6 +77,8 @@ public plugin_precache()
 public plugin_init()
 {
     register_plugin(PLUGIN_NAME, PLUGIN_VERSION, PLUGIN_AUTHOR)
+
+    g_menu_disabled_cb = menu_makecallback("menu_disabled")
 
     arrayset(g_pending_count, -2, sizeof(g_pending_count))
 
@@ -615,7 +621,7 @@ show_toy_select_menu(id, mode)
         new buf[96]
         formatex(buf, charsmax(buf), "%s%s", rar_str, count_str)
         num_to_str(r, info, charsmax(info))
-        menu_additem(menu, buf, info, 0, cnt ? -1 : menu_makecallback("menu_disabled"))
+        menu_additem(menu, buf, info, 0, cnt ? -1 : g_menu_disabled_cb)
     }
 
     menu_setprop(menu, MPROP_EXIT, MEXIT_ALL)
@@ -1344,7 +1350,6 @@ toy_spawn_mode_to_str(id, mode, out[], len)
     formatex(out, len, "%L", id, (mode == TOY_SPAWN_GUARANTEED) ? "TOY_SPAWN_GUARANTEED" : "TOY_SPAWN_RANDOM")
 }
 
-// menu_makecallback регистрирует новый forward на каждый вызов, поэтому создаём один раз.
 public menu_disabled(id, menu, item)
 {
     return ITEM_DISABLED
