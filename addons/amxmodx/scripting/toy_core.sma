@@ -25,18 +25,18 @@ new g_toy_skin[MAX_TOYS]
 new g_toy_body[MAX_TOYS]
 new g_toy_sequence[MAX_TOYS]
 new Float:g_toy_framerate[MAX_TOYS]
-new g_toy_rarity[MAX_TOYS]
+new ToyRarity:g_toy_rarity[MAX_TOYS]
 new g_toy_count = 0
 
 new Float:g_pos_origin[MAX_POSITIONS][3]
 new Float:g_pos_yaw[MAX_POSITIONS]
 // Привязка точки спавна к ТИРУ (не конкретной игрушке):
-//   -1 = любой тир (случайно по весам g_weight_*)
-//   0  = common, 1 = rare, 2 = epic, 3 = legendary
+//   TOY_RARITY_ANY = любой тир (случайно по весам g_weight_*)
+//   TOY_RARITY_COMMON..LEGENDARY = конкретный тир
 // В ini пишется как строка: common / rare / epic / legendary / any (или пусто).
-new g_pos_bound_rarity[MAX_POSITIONS]
+new ToyRarity:g_pos_bound_rarity[MAX_POSITIONS]
 // Тип точки задаётся независимо от редкости: случайная или гарантированная.
-new g_pos_spawn_mode[MAX_POSITIONS]
+new ToySpawnMode:g_pos_spawn_mode[MAX_POSITIONS]
 new g_pos_count = 0
 
 new bool:g_is_toy_ent[MAX_EDICTS]
@@ -415,21 +415,21 @@ load_positions()
             // Поддерживаем 2 формы 5-й колонки:
             //   string: common/rare/epic/legendary/any → rarity binding
             //   число (legacy, индекс конкретной игрушки): из него берём её rarity
-            new val = rarity_from_str(parts[bound_col])
-            if(val >= 0)
+            new ToyRarity:val = rarity_from_str(parts[bound_col])
+            if(val >= TOY_RARITY_COMMON)
                 g_pos_bound_rarity[idx] = val
             else if(parts[bound_col][0] >= '0' && parts[bound_col][0] <= '9')
             {
                 // Legacy fallback: был записан индекс игрушки → берём её тир
                 new toy_idx = str_to_num(parts[bound_col])
                 g_pos_bound_rarity[idx] = (toy_idx >= 0 && toy_idx < g_toy_count)
-                    ? g_toy_rarity[toy_idx] : -1
+                    ? g_toy_rarity[toy_idx] : TOY_RARITY_ANY
             }
             else
-                g_pos_bound_rarity[idx] = -1
+                g_pos_bound_rarity[idx] = TOY_RARITY_ANY
         }
         else
-            g_pos_bound_rarity[idx] = -1
+            g_pos_bound_rarity[idx] = TOY_RARITY_ANY
 
         // Метка типа идёт ПОСЛЕ legacy-колонки привязки. Без неё точка считается случайной,
         // поэтому старые файлы читаются как раньше.
@@ -438,8 +438,8 @@ load_positions()
         for(new col = bound_col + 1; col < n; col++)
         {
             if(parts[col][0] == ';' || parts[col][0] == '/') break
-            new mode = parse_spawn_mode(parts[col])
-            if(mode < 0) continue
+            new ToySpawnMode:mode = parse_spawn_mode(parts[col])
+            if(mode < TOY_SPAWN_RANDOM) continue
             if(!seen_mode)
             {
                 g_pos_spawn_mode[idx] = mode
@@ -487,7 +487,7 @@ save_positions()
     for(i = 0; i < g_pos_count; i++)
     {
         new slug[16]
-        if(g_pos_bound_rarity[i] >= 0 && g_pos_bound_rarity[i] <= TOY_RARITY_LEGENDARY)
+        if(g_pos_bound_rarity[i] >= TOY_RARITY_COMMON && g_pos_bound_rarity[i] <= TOY_RARITY_LEGENDARY)
         {
             rarity_to_str(g_pos_bound_rarity[i], slug, charsmax(slug))
             if(g_pos_spawn_mode[i] == TOY_SPAWN_GUARANTEED)
@@ -627,10 +627,10 @@ pick_random_unused(const bool:used[], avail)
 
 resolve_toy_for_position(pos_idx)
 {
-    new bound_rarity = g_pos_bound_rarity[pos_idx]
+    new ToyRarity:bound_rarity = g_pos_bound_rarity[pos_idx]
 
     // Точка зафиксирована на тире → выбираем случайную игрушку этого тира.
-    if(bound_rarity >= 0 && bound_rarity <= TOY_RARITY_LEGENDARY)
+    if(bound_rarity >= TOY_RARITY_COMMON && bound_rarity <= TOY_RARITY_LEGENDARY)
     {
         // Лимит легендарных исчерпан: НЕ подменяем заданную редкость другой.
         // Точка просто не заспавнится, о чём сообщит вызывающий код.
@@ -650,16 +650,16 @@ resolve_toy_for_position(pos_idx)
 
 pick_toy_by_rarity()
 {
-    new rw[4], total = 0, i
+    new rw[TOY_RARITY_COUNT], total = 0, i
 
-    rw[TOY_RARITY_COMMON]    = g_weight_common
-    rw[TOY_RARITY_RARE]      = g_weight_rare
-    rw[TOY_RARITY_EPIC]      = g_weight_epic
-    rw[TOY_RARITY_LEGENDARY] = (g_legendary_spawned < TOY_MAX_LEGENDARY_PER_MAP) ? g_weight_legendary : 0
+    rw[_:(TOY_RARITY_COMMON)]    = g_weight_common
+    rw[_:(TOY_RARITY_RARE)]      = g_weight_rare
+    rw[_:(TOY_RARITY_EPIC)]      = g_weight_epic
+    rw[_:(TOY_RARITY_LEGENDARY)] = (g_legendary_spawned < TOY_MAX_LEGENDARY_PER_MAP) ? g_weight_legendary : 0
 
-    for(i = 0; i < 4; i++)
+    for(i = 0; i < TOY_RARITY_COUNT; i++)
     {
-        if(rw[i] > 0 && count_toys_of_rarity(i) == 0)
+        if(rw[i] > 0 && count_toys_of_rarity(ToyRarity:i) == 0)
             rw[i] = 0
         total += rw[i]
     }
@@ -667,17 +667,17 @@ pick_toy_by_rarity()
     if(total <= 0) return -1
 
     new r = random_num(0, total - 1)
-    new cumul = 0, selected_rarity = 0
-    for(i = 0; i < 4; i++)
+    new cumul = 0, ToyRarity:selected_rarity = TOY_RARITY_COMMON
+    for(i = 0; i < TOY_RARITY_COUNT; i++)
     {
         cumul += rw[i]
-        if(cumul > r) { selected_rarity = i; break; }
+        if(cumul > r) { selected_rarity = ToyRarity:i; break; }
     }
 
     return pick_unused_of_rarity(selected_rarity)
 }
 
-count_toys_of_rarity(rarity)
+count_toys_of_rarity(ToyRarity:rarity)
 {
     new n = 0, i
     for(i = 0; i < g_toy_count; i++)
@@ -686,7 +686,7 @@ count_toys_of_rarity(rarity)
     return n
 }
 
-pick_unused_of_rarity(rarity)
+pick_unused_of_rarity(ToyRarity:rarity)
 {
     new avail[MAX_TOYS], count = 0, i
 
@@ -802,7 +802,7 @@ remove_from_tracking(ent)
 }
 
 
-str_to_rarity(const s[])
+ToyRarity:str_to_rarity(const s[])
 {
     if     (equali(s, "rare"))      return TOY_RARITY_RARE
     else if(equali(s, "epic"))      return TOY_RARITY_EPIC
@@ -819,20 +819,21 @@ find_toy_by_name(const name[])
     return -1
 }
 
-// Возвращает rarity-id по слугу: "common"/"rare"/"epic"/"legendary" → 0..3.
-// "any" или неизвестная строка → -1 (= случайный по весам).
-rarity_from_str(const s[])
+// Возвращает rarity-id по слугу: "common"/"rare"/"epic"/"legendary" → TOY_RARITY_*.
+// "any" или пустая строка → TOY_RARITY_ANY (случайный по весам),
+// неизвестная строка → TOY_RARITY_INVALID (парсер пробует legacy-числовой путь).
+ToyRarity:rarity_from_str(const s[])
 {
-    if(!s[0] || equali(s, "any")) return -1
+    if(!s[0] || equali(s, "any")) return TOY_RARITY_ANY
     if(equali(s, "common"))       return TOY_RARITY_COMMON
     if(equali(s, "rare"))         return TOY_RARITY_RARE
     if(equali(s, "epic"))         return TOY_RARITY_EPIC
     if(equali(s, "legendary"))    return TOY_RARITY_LEGENDARY
-    return -2  // не слаг — пусть парсер пробует legacy-числовой путь
+    return TOY_RARITY_INVALID  // не слаг — пусть парсер пробует legacy-числовой путь
 }
 
 // Обратная операция: rarity-id → слуг (для save_positions).
-rarity_to_str(rarity, out[], maxlen)
+rarity_to_str(ToyRarity:rarity, out[], maxlen)
 {
     switch(rarity)
     {
@@ -895,7 +896,7 @@ public native_get_name(plugin_id, num_params)
     return 1
 }
 
-public native_get_rarity(plugin_id, num_params)
+public ToyRarity:native_get_rarity(plugin_id, num_params)
 {
     new idx = get_param(1)
     if(idx < 0 || idx >= g_toy_count) return TOY_RARITY_COMMON
@@ -952,7 +953,7 @@ public native_get_pos_data(plugin_id, num_params)
 
     set_array(2, _:origin, 3)
     set_param_byref(3, _:g_pos_yaw[idx])
-    set_param_byref(4, g_pos_bound_rarity[idx])
+    set_param_byref(4, _:g_pos_bound_rarity[idx])
     return 1
 }
 
@@ -964,10 +965,11 @@ public native_add_position(plugin_id, num_params)
     get_array(1, _:origin, 3)
 
     // Невалидные значения — явная ошибка, а не молчаливая подмена.
-    new rarity = get_param(3)
+    new ToyRarity:rarity = ToyRarity:(get_param(3))
     if(rarity < TOY_RARITY_ANY || rarity > TOY_RARITY_LEGENDARY) return -1
 
-    new mode = (num_params >= 4) ? get_param(4) : TOY_SPAWN_RANDOM
+    new ToySpawnMode:mode = TOY_SPAWN_RANDOM
+    if(num_params >= 4) mode = ToySpawnMode:(get_param(4))
     if(!can_set_position(rarity, mode, -1)) return -1
 
     new idx = g_pos_count
@@ -1006,12 +1008,13 @@ public native_update_position(plugin_id, num_params)
     new idx = get_param(1)
     if(idx < 0 || idx >= g_pos_count) return 0
 
-    new rarity = get_param(4)
+    new ToyRarity:rarity = ToyRarity:(get_param(4))
     if(rarity < TOY_RARITY_ANY || rarity > TOY_RARITY_LEGENDARY) return 0
 
-    // spawn_mode = -1 (или не передан) → сохранить текущий тип точки.
-    new mode = (num_params >= 5) ? get_param(5) : -1
-    if(mode < 0) mode = g_pos_spawn_mode[idx]
+    // spawn_mode = TOY_SPAWN_MODE_UNSET (или не передан) → сохранить текущий тип точки.
+    new ToySpawnMode:mode = TOY_SPAWN_MODE_UNSET
+    if(num_params >= 5) mode = ToySpawnMode:(get_param(5))
+    if(mode < TOY_SPAWN_RANDOM) mode = g_pos_spawn_mode[idx]
     if(!can_set_position(rarity, mode, idx)) return 0
 
     new Float:origin[3]
@@ -1122,14 +1125,14 @@ public native_clear_positions(plugin_id, num_params)
 
 // ——— Тип точки спавна (случайная / гарантированная) ———
 
-parse_spawn_mode(const token[])
+ToySpawnMode:parse_spawn_mode(const token[])
 {
     if(equali(token, "spawn=random"))     return TOY_SPAWN_RANDOM
     if(equali(token, "spawn=guaranteed")) return TOY_SPAWN_GUARANTEED
-    return -1
+    return TOY_SPAWN_MODE_UNSET
 }
 
-count_positions_by_mode(mode)
+count_positions_by_mode(ToySpawnMode:mode)
 {
     new count
     for(new pos = 0; pos < g_pos_count; pos++)
@@ -1139,12 +1142,12 @@ count_positions_by_mode(mode)
 
 // Проверяет, имеет ли смысл ставить гарантированную точку с такой редкостью:
 // есть ли подходящие модели и не превышен ли лимит легендарных на карте.
-bool:can_set_position(bound_rarity, spawn_mode, exclude_pos)
+bool:can_set_position(ToyRarity:bound_rarity, ToySpawnMode:spawn_mode, exclude_pos)
 {
-    if(spawn_mode != TOY_SPAWN_RANDOM && spawn_mode != TOY_SPAWN_GUARANTEED) return false
+    if(spawn_mode < TOY_SPAWN_RANDOM || spawn_mode > TOY_SPAWN_GUARANTEED) return false
     if(bound_rarity < TOY_RARITY_ANY || bound_rarity > TOY_RARITY_LEGENDARY) return false
     if(spawn_mode == TOY_SPAWN_RANDOM) return true
-    if(bound_rarity >= 0 && !count_toys_of_rarity(bound_rarity)) return false
+    if(bound_rarity >= TOY_RARITY_COMMON && !count_toys_of_rarity(bound_rarity)) return false
 
     // Без обычных/редких/эпических моделей каждая ANY-точка тоже съедает лимит легендарных.
     new bool:weighted_normal = ((g_weight_common > 0 && count_toys_of_rarity(TOY_RARITY_COMMON) > 0)
@@ -1164,25 +1167,26 @@ bool:can_set_position(bound_rarity, spawn_mode, exclude_pos)
     return bool:(legends <= TOY_MAX_LEGENDARY_PER_MAP)
 }
 
-public native_get_pos_mode(plugin_id, num_params)
+public ToySpawnMode:native_get_pos_mode(plugin_id, num_params)
 {
     new idx = get_param(1)
-    return (idx >= 0 && idx < g_pos_count) ? g_pos_spawn_mode[idx] : -1
+    return (idx >= 0 && idx < g_pos_count) ? g_pos_spawn_mode[idx] : TOY_SPAWN_MODE_UNSET
 }
 
 public native_get_pos_count_by_mode(plugin_id, num_params)
 {
-    return count_positions_by_mode(get_param(1))
+    return count_positions_by_mode(ToySpawnMode:(get_param(1)))
 }
 
 public native_can_set_position(plugin_id, num_params)
 {
-    return can_set_position(get_param(1), get_param(2), (num_params >= 3) ? get_param(3) : -1)
+    return can_set_position(ToyRarity:(get_param(1)), ToySpawnMode:(get_param(2)), (num_params >= 3) ? get_param(3) : -1)
 }
 
 public native_set_pos_mode(plugin_id, num_params)
 {
-    new idx = get_param(1), mode = get_param(2)
+    new idx = get_param(1)
+    new ToySpawnMode:mode = ToySpawnMode:(get_param(2))
     if(idx < 0 || idx >= g_pos_count) return 0
     if(!can_set_position(g_pos_bound_rarity[idx], mode, idx)) return 0
     g_pos_spawn_mode[idx] = mode
