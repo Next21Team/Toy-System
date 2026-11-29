@@ -231,7 +231,7 @@ create_vis_entities()
         toy_get_pos_data(i, origin, yaw, bound_rarity)
 
         new toy_idx
-        if(bound_rarity >= 0)
+        if(bound_rarity >= TOY_RARITY_COMMON)
         {
             // Preview model — первая игрушка этого тира (fallback к cycle).
             toy_idx = first_toy_of_rarity(bound_rarity)
@@ -356,7 +356,7 @@ update_preview_model(id)
     if(type_count <= 0) return
 
     new toy_idx
-    if(g_place_bound_rarity[id] >= 0)
+    if(g_place_bound_rarity[id] >= TOY_RARITY_COMMON)
     {
         // Binding тира → показываем первую игрушку этого тира как репрезентатив
         toy_idx = first_toy_of_rarity(g_place_bound_rarity[id])
@@ -454,7 +454,7 @@ enter_placement_mode(id)
     }
 
     g_is_relocate[id]       = false
-    g_place_bound_rarity[id]   = -1
+    g_place_bound_rarity[id]   = TOY_RARITY_ANY
     g_place_spawn_mode[id]  = TOY_SPAWN_RANDOM
     g_preview_model_idx[id] = 0
     g_place_last_rotate[id] = 0.0
@@ -503,11 +503,12 @@ enter_placement_mode_relocate(id, pos_idx)
     g_place_yaw[id]         = cur_yaw
     g_place_bound_rarity[id]= bound_rarity
     g_place_spawn_mode[id]  = toy_get_pos_mode(pos_idx)
-    if(g_place_spawn_mode[id] < 0) g_place_spawn_mode[id] = TOY_SPAWN_RANDOM
+    if(g_place_spawn_mode[id] < TOY_SPAWN_RANDOM)
+        g_place_spawn_mode[id] = TOY_SPAWN_RANDOM
 
     // Для preview берём первую игрушку тира (если тир задан) или модель[0].
     new model[MAX_MODEL_LEN]
-    new preview_toy = (bound_rarity >= 0) ? first_toy_of_rarity(bound_rarity) : 0
+    new preview_toy = (bound_rarity >= TOY_RARITY_COMMON) ? first_toy_of_rarity(bound_rarity) : 0
     if(preview_toy < 0) preview_toy = 0
     toy_get_model(preview_toy, model, charsmax(model))
     if(!model[0]) { set_task(0.1, "task_reopen_main", id); return; }
@@ -522,7 +523,7 @@ enter_placement_mode_relocate(id, pos_idx)
     g_placing[id]     = true
 
     set_task(0.05, "task_placement", id + TASK_PLACE, _, _, "b")
-    if(g_place_bound_rarity[id] < 0)
+    if(g_place_bound_rarity[id] < TOY_RARITY_COMMON)
         set_task(3.0, "task_preview_cycle", id + TASK_CYCLE, _, _, "b")
 
     show_placement_menu(id)
@@ -576,7 +577,7 @@ show_placement_menu(id)
     formatex(buf, charsmax(buf), "%L", id, "TOY_MENU_SAVE_POS")
     menu_additem(menu, buf, "2")
 
-    if(g_place_bound_rarity[id] >= 0)
+    if(g_place_bound_rarity[id] >= TOY_RARITY_COMMON)
     {
         new rar_str[32]
         toy_rarity_to_str(id, g_place_bound_rarity[id], rar_str, charsmax(rar_str))
@@ -668,7 +669,7 @@ show_pos_list(id)
         new buf[128], idata[8], mode_label[32]
         formatex(mode_label, charsmax(mode_label), "%L", id,
             toy_get_pos_mode(i) == TOY_SPAWN_GUARANTEED ? "TOY_MODE_SHORT_GUARANTEED" : "TOY_MODE_SHORT_RANDOM")
-        if(bound_rarity >= 0)
+        if(bound_rarity >= TOY_RARITY_COMMON)
         {
             new rar_str[32]
             toy_rarity_to_str(id, bound_rarity, rar_str, charsmax(rar_str))
@@ -709,7 +710,7 @@ show_edit_pos_menu(id, pos_idx)
     formatex(title, charsmax(title), "%L", id, "TOY_MENU_EDIT_TITLE", pos_idx + 1)
     new menu = menu_create(title, "menu_edit_pos")
 
-    if(bound_rarity >= 0)
+    if(bound_rarity >= TOY_RARITY_COMMON)
     {
         new rar_str[32]
         toy_rarity_to_str(id, bound_rarity, rar_str, charsmax(rar_str))
@@ -986,7 +987,7 @@ public menu_edit_pos(id, menu, item)
         {
             new pos_idx = g_edit_pos_idx[id]
             new old_mode = toy_get_pos_mode(pos_idx)
-            if(old_mode < 0) { show_main_menu(id); return PLUGIN_HANDLED; }
+            if(old_mode < TOY_SPAWN_RANDOM) { show_main_menu(id); return PLUGIN_HANDLED; }
             new mode = (old_mode == TOY_SPAWN_RANDOM) ? TOY_SPAWN_GUARANTEED : TOY_SPAWN_RANDOM
             if(toy_set_pos_mode(pos_idx, mode))
             {
@@ -1121,7 +1122,7 @@ public task_placement(taskid)
 
     new toy_str[MAX_NAME_LEN]
     new type_count = toy_get_type_count()
-    if(g_place_bound_rarity[id] >= 0)
+    if(g_place_bound_rarity[id] >= TOY_RARITY_COMMON)
         toy_get_name(g_place_bound_rarity[id], toy_str, charsmax(toy_str))
     else if(type_count > 0)
     {
@@ -1143,7 +1144,7 @@ public task_preview_cycle(taskid)
     new id = taskid - TASK_CYCLE
 
     if(!is_user_connected(id) || !g_placing[id]) return
-    if(g_place_bound_rarity[id] >= 0) return
+    if(g_place_bound_rarity[id] >= TOY_RARITY_COMMON) return
 
     g_preview_model_idx[id]++
     update_preview_model(id)
@@ -1169,7 +1170,7 @@ public task_vis_cycle()
         toy_get_pos_data(pos_idx, origin, yaw, bound_rarity)
 
         // Зафиксированный тир — не циклим модель, оставляем как есть
-        if(bound_rarity >= 0) continue
+        if(bound_rarity >= TOY_RARITY_COMMON) continue
 
         new toy_idx = g_vis_cycle_idx % toy_get_type_count()
         new model[MAX_MODEL_LEN]
@@ -1241,7 +1242,7 @@ public task_vis_hud(taskid)
     toy_get_pos_data(pos_idx, origin, yaw, bound_rarity)
 
     new rar_str[32]
-    if(bound_rarity >= 0)
+    if(bound_rarity >= TOY_RARITY_COMMON)
         toy_rarity_to_str(id, bound_rarity, rar_str, charsmax(rar_str))
     else
         copy(rar_str, charsmax(rar_str), "Любой")
@@ -1324,7 +1325,7 @@ public task_beam_hud(taskid)
     toy_get_pos_data(best_pos, origin, yaw, bound_rarity)
 
     new rar_str[32]
-    if(bound_rarity >= 0)
+    if(bound_rarity >= TOY_RARITY_COMMON)
         toy_rarity_to_str(id, bound_rarity, rar_str, charsmax(rar_str))
     else
         copy(rar_str, charsmax(rar_str), "Любой")

@@ -7,22 +7,42 @@
     #pragma library toys_system
 #endif
 
-#define TOY_RARITY_COMMON       0
-#define TOY_RARITY_RARE         1
-#define TOY_RARITY_EPIC         2
-#define TOY_RARITY_LEGENDARY    3
-#define TOY_RARITY_ANY         -1   // "любой тир" при привязке точки
+// Редкости. TOY_RARITY_ANY — не реальный тир, а «любой тир» при привязке точки.
+// TOY_RARITY_COUNT — количество реальных тиров (common..legendary), удобно для массивов и циклов.
+// Намеренно без тега: старые плагины используют эти значения как обычные int,
+// тег вызвал бы warning 213 (tag mismatch) без изменения поведения.
+enum _:ToyRarity
+{
+    TOY_RARITY_INVALID = -2,   // внутренний sentinel: строка не является rarity-слагом
+    TOY_RARITY_ANY = -1,
+    TOY_RARITY_COMMON = 0,
+    TOY_RARITY_RARE,
+    TOY_RARITY_EPIC,
+    TOY_RARITY_LEGENDARY,
+    TOY_RARITY_COUNT
+};
 
-#define TOY_RARITY_WEIGHT_COMMON        100
-#define TOY_RARITY_WEIGHT_RARE           30
-#define TOY_RARITY_WEIGHT_EPIC           10
-#define TOY_RARITY_WEIGHT_LEGENDARY       3
+// Веса редкостей по умолчанию. Значения можно переопределить в toy_models.ini.
+enum _:ToyRarityWeight
+{
+    TOY_RARITY_WEIGHT_COMMON = 100,
+    TOY_RARITY_WEIGHT_RARE = 30,
+    TOY_RARITY_WEIGHT_EPIC = 10,
+    TOY_RARITY_WEIGHT_LEGENDARY = 3
+};
 
 #define TOY_MAX_LEGENDARY_PER_MAP         1
 
 // Тип точки спавна. Не зависит от привязки к редкости.
-#define TOY_SPAWN_RANDOM                0   // участвует в распределении toy_count / count N
-#define TOY_SPAWN_GUARANTEED            1   // заполняется всегда, не расходует count
+// TOY_SPAWN_MODE_UNSET — sentinel: для парсера невалидная метка,
+// для toy_update_position — «сохранить текущий тип».
+enum _:ToySpawnMode
+{
+    TOY_SPAWN_MODE_UNSET = -1,
+    TOY_SPAWN_RANDOM = 0,       // участвует в распределении toy_count / count N
+    TOY_SPAWN_GUARANTEED,       // заполняется всегда, не расходует count
+    TOY_SPAWN_MODE_COUNT
+};
 
 #define TOY_DEFAULT_PICKUP_SOUND    "items/gunpickup2.wav"
 
@@ -59,7 +79,7 @@ native toy_get_pos_data(pos_idx, Float:origin[3], &Float:yaw, &bound_rarity);
 // Возвращает индекс точки или -1 при ошибке (лимит, невалидный тип/редкость, невыполнимая гарантия).
 native toy_add_position(const Float:origin[3], Float:yaw, bound_rarity = TOY_RARITY_ANY, spawn_mode = TOY_SPAWN_RANDOM);
 
-// Тип точки спавна (TOY_SPAWN_*) или -1, если индекс вне диапазона.
+// Тип точки спавна (TOY_SPAWN_*) или TOY_SPAWN_MODE_UNSET, если индекс вне диапазона.
 native toy_get_pos_mode(pos_idx);
 
 // Сколько точек с данным типом сохранено на текущей карте.
@@ -74,7 +94,7 @@ native toy_set_pos_mode(pos_idx, spawn_mode);
 
 native toy_remove_position(pos_idx);
 
-native toy_update_position(pos_idx, const Float:origin[3], Float:yaw, bound_rarity, spawn_mode = -1);
+native toy_update_position(pos_idx, const Float:origin[3], Float:yaw, bound_rarity, spawn_mode = TOY_SPAWN_MODE_UNSET);
 
 native toy_save_positions();
 
@@ -96,12 +116,13 @@ native toy_clear_positions();
 
 stock toy_rarity_to_str(id, rarity, buf[], len)
 {
-    static const keys[4][] = {
+    static const keys[TOY_RARITY_COUNT][] = {
         "TOY_RARITY_COMMON",
         "TOY_RARITY_RARE",
         "TOY_RARITY_EPIC",
         "TOY_RARITY_LEGENDARY"
     }
-    new key_idx = (rarity >= 0 && rarity <= 3) ? rarity : 0
+    new key_idx = (rarity >= TOY_RARITY_COMMON && rarity < TOY_RARITY_COUNT)
+        ? rarity : TOY_RARITY_COMMON
     formatex(buf, len, "%L", id, keys[key_idx])
 }
