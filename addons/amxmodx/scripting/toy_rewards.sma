@@ -21,15 +21,15 @@ public plugin_init()
 
 public plugin_cfg()
 {
-    g_reward_points[TOY_RARITY_COMMON]    = 2
-    g_reward_points[TOY_RARITY_RARE]      = 10
-    g_reward_points[TOY_RARITY_EPIC]      = 25
-    g_reward_points[TOY_RARITY_LEGENDARY] = 100
+    g_reward_points[_:(TOY_RARITY_COMMON)]    = 2
+    g_reward_points[_:(TOY_RARITY_RARE)]      = 10
+    g_reward_points[_:(TOY_RARITY_EPIC)]      = 25
+    g_reward_points[_:(TOY_RARITY_LEGENDARY)] = 100
 
-    g_reward_announce[TOY_RARITY_COMMON]    = 1
-    g_reward_announce[TOY_RARITY_RARE]      = 1
-    g_reward_announce[TOY_RARITY_EPIC]      = 1
-    g_reward_announce[TOY_RARITY_LEGENDARY] = 1
+    g_reward_announce[_:(TOY_RARITY_COMMON)]    = 1
+    g_reward_announce[_:(TOY_RARITY_RARE)]      = 1
+    g_reward_announce[_:(TOY_RARITY_EPIC)]      = 1
+    g_reward_announce[_:(TOY_RARITY_LEGENDARY)] = 1
 
     load_rewards_config()
 }
@@ -49,7 +49,7 @@ load_rewards_config()
     new f = fopen(filepath, "rt")
     if(!f) return
 
-    new line[128], in_block = 0, cur_rarity = -1
+    new line[128], in_block = 0, ToyRarity:cur_rarity = TOY_RARITY_ANY
 
     while(!feof(f))
     {
@@ -64,14 +64,14 @@ load_rewards_config()
             cur_rarity = str_to_rarity(rarity_str)
         }
         else if(line[0] == '{') { in_block = 1; }
-        else if(line[0] == '}') { in_block = 0; cur_rarity = -1; }
-        else if(in_block && cur_rarity >= 0)
+        else if(line[0] == '}') { in_block = 0; cur_rarity = TOY_RARITY_ANY; }
+        else if(in_block && cur_rarity >= TOY_RARITY_COMMON)
         {
             new key[32], val[32]
             parse_kv(line, key, charsmax(key), val, charsmax(val))
 
-            if     (equali(key, "points"))   g_reward_points[cur_rarity]   = str_to_num(val)
-            else if(equali(key, "announce")) g_reward_announce[cur_rarity] = str_to_num(val)
+            if     (equali(key, "points"))   g_reward_points[_:cur_rarity]   = str_to_num(val)
+            else if(equali(key, "announce")) g_reward_announce[_:cur_rarity] = str_to_num(val)
         }
     }
     fclose(f)
@@ -111,22 +111,22 @@ write_default_rewards_config(const filepath[])
 
 public toy_on_pickup(id, ent, toy_idx)
 {
-    new rarity = toy_get_rarity(toy_idx)
+    new ToyRarity:rarity = toy_get_rarity(toy_idx)
 
     new toy_name[MAX_NAME_LEN]
     toy_get_name(toy_idx, toy_name, charsmax(toy_name))
 
-    new points = g_reward_points[rarity]
+    new points = g_reward_points[_:rarity]
     if(points > 0)
         give_points_to_player(id, points, toy_name)
 
-    if(g_reward_announce[rarity])
+    if(g_reward_announce[_:rarity])
         do_announce(id, toy_name, rarity, points)
 
     return PLUGIN_CONTINUE
 }
 
-do_announce(id, const toy_name[], rarity, points)
+do_announce(id, const toy_name[], ToyRarity:rarity, points)
 {
     new player_name[32]
     get_user_name(id, player_name, charsmax(player_name))
@@ -166,7 +166,7 @@ get_pts_form(n)
     return 2
 }
 
-str_to_rarity(const s[])
+ToyRarity:str_to_rarity(const s[])
 {
     if     (equali(s, "rare"))      return TOY_RARITY_RARE
     else if(equali(s, "epic"))      return TOY_RARITY_EPIC

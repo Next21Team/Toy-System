@@ -145,7 +145,7 @@ public fw_player_prethink(id)
     new name[MAX_NAME_LEN]
     toy_get_name(toy_idx, name, charsmax(name))
 
-    new rarity = toy_get_rarity(toy_idx)
+    new ToyRarity:rarity = toy_get_rarity(toy_idx)
     new rar_str[32]
     toy_rarity_to_str(id, rarity, rar_str, charsmax(rar_str))
 
@@ -210,7 +210,7 @@ bool:has_line_of_sight(const Float:from[3], const Float:to[3], shooter)
     return bool:(fraction >= 0.99)
 }
 
-get_rarity_color(rarity, &r, &g, &b)
+get_rarity_color(ToyRarity:rarity, &r, &g, &b)
 {
     switch(rarity)
     {

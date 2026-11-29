@@ -38,8 +38,8 @@
 
 new bool:g_placing[33]
 new bool:g_is_relocate[33]
-new g_place_bound_rarity[33]
-new g_place_spawn_mode[33]
+new ToyRarity:g_place_bound_rarity[33]
+new ToySpawnMode:g_place_spawn_mode[33]
 new Float:g_place_hit[33][3]
 new Float:g_place_yaw[33]
 new g_preview_ent[33]
@@ -153,7 +153,7 @@ draw_pos_beams(id)
     new i
     for(i = 0; i < count; i++)
     {
-        new Float:origin[3], Float:yaw, bound_toy
+        new Float:origin[3], Float:yaw, ToyRarity:bound_toy
         toy_get_pos_data(i, origin, yaw, bound_toy)
 
         new Float:top[3]
@@ -194,7 +194,7 @@ stop_beam_view(id)
 
 teleport_to_pos(id, pos_idx)
 {
-    new Float:origin[3], Float:yaw, bound
+    new Float:origin[3], Float:yaw, ToyRarity:bound
     toy_get_pos_data(pos_idx, origin, yaw, bound)
 
     new Float:top[3]
@@ -227,7 +227,7 @@ create_vis_entities()
     new i
     for(i = 0; i < count && g_vis_count < MAX_POSITIONS; i++)
     {
-        new Float:origin[3], Float:yaw, bound_rarity
+        new Float:origin[3], Float:yaw, ToyRarity:bound_rarity
         toy_get_pos_data(i, origin, yaw, bound_rarity)
 
         new toy_idx
@@ -402,7 +402,7 @@ exit_placement_mode(id, bool:save)
         if(g_is_relocate[id])
         {
             new pos_idx = g_edit_pos_idx[id]
-            new Float:dummy[3], Float:dummy_yaw, orig_bound
+            new Float:dummy[3], Float:dummy_yaw, ToyRarity:orig_bound
             if(!toy_get_pos_data(pos_idx, dummy, dummy_yaw, orig_bound))
             {
                 client_print(id, print_chat, "%L", id, "TOY_ADM_STALE_POSITION")
@@ -488,7 +488,7 @@ enter_placement_mode_relocate(id, pos_idx)
     new type_count = toy_get_type_count()
     if(type_count <= 0) { set_task(0.1, "task_reopen_main", id); return; }
 
-    new Float:dummy[3], Float:cur_yaw, bound_rarity
+    new Float:dummy[3], Float:cur_yaw, ToyRarity:bound_rarity
     if(!toy_get_pos_data(pos_idx, dummy, cur_yaw, bound_rarity))
     {
         client_print(id, print_chat, "%L", id, "TOY_ADM_STALE_POSITION")
@@ -613,7 +613,7 @@ show_toy_select_menu(id, mode)
     menu_additem(menu, any_str, "-1")
 
     // 4 тира по порядку
-    for(new r = TOY_RARITY_COMMON; r <= TOY_RARITY_LEGENDARY; r++)
+    for(new ToyRarity:r = TOY_RARITY_COMMON; r <= TOY_RARITY_LEGENDARY; r++)
     {
         new rar_str[32], info[4], count_str[32]
         toy_rarity_to_str(id, r, rar_str, charsmax(rar_str))
@@ -621,7 +621,7 @@ show_toy_select_menu(id, mode)
         formatex(count_str, charsmax(count_str), " \d[%d шт.]", cnt)
         new buf[96]
         formatex(buf, charsmax(buf), "%s%s", rar_str, count_str)
-        num_to_str(r, info, charsmax(info))
+        num_to_str(_:r, info, charsmax(info))
         menu_additem(menu, buf, info, 0, cnt ? -1 : g_menu_disabled_cb)
     }
 
@@ -630,7 +630,7 @@ show_toy_select_menu(id, mode)
 }
 
 // Счётчик игрушек указанного тира (для UI "N шт.").
-count_toys_of_rarity_admin(rarity)
+count_toys_of_rarity_admin(ToyRarity:rarity)
 {
     new n = 0
     new count = toy_get_type_count()
@@ -642,7 +642,7 @@ count_toys_of_rarity_admin(rarity)
 
 // Первая зарегистрированная игрушка указанного тира (для preview-модели
 // при rarity-binding). -1 если нет.
-first_toy_of_rarity(rarity)
+first_toy_of_rarity(ToyRarity:rarity)
 {
     new count = toy_get_type_count()
     for(new i = 0; i < count; i++)
@@ -663,7 +663,7 @@ show_pos_list(id)
     new i
     for(i = 0; i < count; i++)
     {
-        new Float:origin[3], Float:yaw, bound_rarity
+        new Float:origin[3], Float:yaw, ToyRarity:bound_rarity
         toy_get_pos_data(i, origin, yaw, bound_rarity)
 
         new buf[128], idata[8], mode_label[32]
@@ -699,7 +699,7 @@ show_pos_list(id)
 
 show_edit_pos_menu(id, pos_idx)
 {
-    new Float:origin[3], Float:yaw, bound_rarity
+    new Float:origin[3], Float:yaw, ToyRarity:bound_rarity
     if(!toy_get_pos_data(pos_idx, origin, yaw, bound_rarity))
     {
         show_main_menu(id)
@@ -861,7 +861,7 @@ public menu_placement(id, menu, item)
         case 3: exit_placement_mode(id, false)
         case 4:
         {
-            new mode = (g_place_spawn_mode[id] == TOY_SPAWN_RANDOM) ? TOY_SPAWN_GUARANTEED : TOY_SPAWN_RANDOM
+            new ToySpawnMode:mode = (g_place_spawn_mode[id] == TOY_SPAWN_RANDOM) ? TOY_SPAWN_GUARANTEED : TOY_SPAWN_RANDOM
             new exclude = g_is_relocate[id] ? g_edit_pos_idx[id] : -1
             if(toy_can_set_position(g_place_bound_rarity[id], mode, exclude))
                 g_place_spawn_mode[id] = mode
@@ -891,7 +891,7 @@ public menu_toy_select(id, menu, item)
     menu_item_getinfo(menu, item, acc, data, charsmax(data), iname, charsmax(iname), cb)
     menu_destroy(menu)
 
-    new toy_idx = str_to_num(data)
+    new ToyRarity:toy_idx = ToyRarity:str_to_num(data)
 
     if(g_toy_select_mode[id] == 0)
     {
@@ -906,7 +906,7 @@ public menu_toy_select(id, menu, item)
         g_place_bound_rarity[id] = toy_idx
 
         remove_task(id + TASK_CYCLE)
-        if(toy_idx < 0)
+        if(toy_idx < TOY_RARITY_COMMON)
         {
             g_preview_model_idx[id] = 0
             set_task(3.0, "task_preview_cycle", id + TASK_CYCLE, _, _, "b")
@@ -920,7 +920,7 @@ public menu_toy_select(id, menu, item)
     {
         // toy_idx — это теперь rarity (из меню выбора тира): -1..3
         new pos_idx = g_edit_pos_idx[id]
-        new Float:origin[3], Float:yaw, bound_rarity
+        new Float:origin[3], Float:yaw, ToyRarity:bound_rarity
         if(!toy_get_pos_data(pos_idx, origin, yaw, bound_rarity))
         {
             show_main_menu(id)
@@ -986,9 +986,9 @@ public menu_edit_pos(id, menu, item)
         case 5:
         {
             new pos_idx = g_edit_pos_idx[id]
-            new old_mode = toy_get_pos_mode(pos_idx)
+            new ToySpawnMode:old_mode = toy_get_pos_mode(pos_idx)
             if(old_mode < TOY_SPAWN_RANDOM) { show_main_menu(id); return PLUGIN_HANDLED; }
-            new mode = (old_mode == TOY_SPAWN_RANDOM) ? TOY_SPAWN_GUARANTEED : TOY_SPAWN_RANDOM
+            new ToySpawnMode:mode = (old_mode == TOY_SPAWN_RANDOM) ? TOY_SPAWN_GUARANTEED : TOY_SPAWN_RANDOM
             if(toy_set_pos_mode(pos_idx, mode))
             {
                 toy_save_positions()
@@ -1123,7 +1123,11 @@ public task_placement(taskid)
     new toy_str[MAX_NAME_LEN]
     new type_count = toy_get_type_count()
     if(g_place_bound_rarity[id] >= TOY_RARITY_COMMON)
-        toy_get_name(g_place_bound_rarity[id], toy_str, charsmax(toy_str))
+    {
+        new bound_toy = first_toy_of_rarity(g_place_bound_rarity[id])
+        if(bound_toy >= 0)
+            toy_get_name(bound_toy, toy_str, charsmax(toy_str))
+    }
     else if(type_count > 0)
     {
         new idx = g_preview_model_idx[id] % type_count
@@ -1166,7 +1170,7 @@ public task_vis_cycle()
         if(!pev_valid(ent)) continue
 
         new pos_idx = pev(ent, pev_iuser1)
-        new Float:origin[3], Float:yaw, bound_rarity
+        new Float:origin[3], Float:yaw, ToyRarity:bound_rarity
         toy_get_pos_data(pos_idx, origin, yaw, bound_rarity)
 
         // Зафиксированный тир — не циклим модель, оставляем как есть
@@ -1238,7 +1242,7 @@ public task_vis_hud(taskid)
     if(!best_ent) return
 
     new pos_idx = pev(best_ent, pev_iuser1)
-    new Float:origin[3], Float:yaw, bound_rarity
+    new Float:origin[3], Float:yaw, ToyRarity:bound_rarity
     toy_get_pos_data(pos_idx, origin, yaw, bound_rarity)
 
     new rar_str[32]
@@ -1298,7 +1302,7 @@ public task_beam_hud(taskid)
     new i
     for(i = 0; i < count; i++)
     {
-        new Float:origin[3], Float:yaw, bound
+        new Float:origin[3], Float:yaw, ToyRarity:bound
         toy_get_pos_data(i, origin, yaw, bound)
 
         new Float:mid[3]
@@ -1321,7 +1325,7 @@ public task_beam_hud(taskid)
 
     if(best_pos < 0) return
 
-    new Float:origin[3], Float:yaw, bound_rarity
+    new Float:origin[3], Float:yaw, ToyRarity:bound_rarity
     toy_get_pos_data(best_pos, origin, yaw, bound_rarity)
 
     new rar_str[32]
@@ -1346,7 +1350,7 @@ public toy_on_pickup(id, ent, toy_idx)
 }
 
 // Человекочитаемое название типа точки для меню и HUD.
-toy_spawn_mode_to_str(id, mode, out[], len)
+toy_spawn_mode_to_str(id, ToySpawnMode:mode, out[], len)
 {
     formatex(out, len, "%L", id, (mode == TOY_SPAWN_GUARANTEED) ? "TOY_SPAWN_GUARANTEED" : "TOY_SPAWN_RANDOM")
 }
